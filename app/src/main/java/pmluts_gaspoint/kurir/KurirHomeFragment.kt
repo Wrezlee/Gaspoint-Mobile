@@ -20,6 +20,8 @@ import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
 import pmluts_gaspoint.R
 import pmluts_gaspoint.common.FirestoreRepository
+import pmluts_gaspoint.common.LokasiHelper
+import pmluts_gaspoint.common.LokasiKurirSync
 import com.google.firebase.firestore.ListenerRegistration
 import pmluts_gaspoint.databinding.FragmentKurirBinding
 import java.io.File
@@ -157,7 +159,26 @@ class KurirHomeFragment : Fragment() {
         }
     }
 
+    // Online = lokasi dibagikan ke peta admin; offline = dihapus dari peta.
+    private fun bagikanLokasi(aktif: Boolean) {
+        if (!aktif) {
+            LokasiKurirSync.berhenti(requireContext())
+            return
+        }
+        LokasiHelper.ambilLokasiSaatIni(
+            this,
+            onIzinDitolak = {
+                Toast.makeText(
+                    requireContext(),
+                    "Izin lokasi ditolak; posisi tidak tampil di peta admin",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        ) { LokasiKurirSync.mulai(requireContext()) }
+    }
+
     private fun updateStatusKerja(isAktif: Boolean) {
+        bagikanLokasi(isAktif)
         if (isAktif) {
             binding.tvStatusKerja.text = "Status: Aktif menerima tugas"
             binding.tvInfoTugas.text = "Klik pesanan untuk mengubah status pengantaran"
