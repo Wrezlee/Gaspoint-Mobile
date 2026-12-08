@@ -174,7 +174,12 @@ class KurirHomeFragment : Fragment() {
                     Toast.LENGTH_LONG
                 ).show()
             }
-        ) { LokasiKurirSync.mulai(requireContext()) }
+        ) {
+            val username = requireActivity()
+                .getSharedPreferences("UserSession", Context.MODE_PRIVATE)
+                .getString("username", "") ?: ""
+            LokasiKurirSync.mulai(requireContext(), username)
+        }
     }
 
     private fun updateStatusKerja(isAktif: Boolean) {

@@ -25,22 +25,27 @@ object LokasiKurirSync {
 
     private const val TAG = "LokasiKurirSync"
 
-    // Emulator: 10.0.2.2 = localhost komputer. Perangkat asli: pakai domain HTTPS server web.
-    private const val URL_LOKASI = "http://10.0.2.2:8000/kurir/lokasi/mobile"
+    private const val URL_LOKASI = "${WebSync.BASE_URL}/kurir/lokasi/mobile"
     private const val INTERVAL_MS = 10_000L // sama dengan polling peta di web
 
     private val io = Executors.newSingleThreadExecutor()
     private var callback: LocationCallback? = null
+    private val sudahDiterima = mutableSetOf<Int>() // supaya tiap tugas hanya diproses sekali per sesi kerja
 
     /** Izin lokasi harus sudah diberikan (lihat LokasiHelper). */
     @SuppressLint("MissingPermission")
-    fun mulai(context: Context) {
+    fun mulai(context: Context, username: String) {
         if (callback != null) return
 
         val cb = object : LocationCallback() {
             override fun onLocationResult(hasil: LocationResult) {
                 val l = hasil.lastLocation ?: return
                 kirim("POST", "latitude=${l.latitude}&longitude=${l.longitude}")
+                // Kurir online = siap menerima tugas dari pengelola web.
+                WebSync.ambilPenugasan { ids ->
+                    ids.filter { sudahDiterima.add(it) }
+                        .forEach { FirestoreRepository.terimaPenugasanWeb(it, username) }
+                }
             }
         }
         callback = cb
@@ -57,6 +62,7 @@ object LokasiKurirSync {
                 .removeLocationUpdates(it)
         }
         callback = null
+        sudahDiterima.clear()
         kirim("DELETE", null)
     }
 

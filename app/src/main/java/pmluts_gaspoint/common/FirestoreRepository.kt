@@ -883,6 +883,9 @@ object FirestoreRepository {
 
         val counterRef = db.collection(COUNTERS).document(TRANSAKSI)
         val productRefs = items.map { db.collection(PRODUK).document(it.productId.toString()) }
+        // Diisi di dalam transaksi (bisa diulang), dipakai setelah sukses untuk mengabari web admin.
+        var ringkasanWeb = ""
+        var totalWeb = 0.0
 
         db.runTransaction { tx ->
             val counterSnapshot = tx.get(counterRef)
@@ -911,6 +914,8 @@ object FirestoreRepository {
             val productSummary = lines.joinToString("; ") {
                 "${it["name"]} x${it["quantity"]}"
             }
+            ringkasanWeb = productSummary
+            totalWeb = total
             val itemsByProduct = lines.associate { line ->
                 (line["product_id"] as Int).toString() to mapOf(
                     "name" to line["name"],
@@ -952,7 +957,8 @@ object FirestoreRepository {
                 )
             )
             next
-        }.addOnSuccessListener {
+        }.addOnSuccessListener { id ->
+            WebSync.kirimPesanan(id.toInt(), pembeli, alamat, metode, totalWeb, ringkasanWeb)
             onResult(true)
         }.addOnFailureListener {
             Log.e(TAG, "Gagal membuat pesanan pembeli", it)
@@ -1056,6 +1062,26 @@ object FirestoreRepository {
             ),
             onResult
         )
+    }
+
+    /**
+     * Tugas dari pengelola web: set kurir + status Ditugaskan di Firestore supaya tampil di antrean kurir
+     * dan di layar pembeli. Aman dipanggil berulang: pesanan yang sudah Dikirim/Selesai atau sudah milik
+     * kurir ini tidak disentuh; pesanan yang baru Ditugaskan ke kurir lain boleh dialihkan.
+     */
+    fun terimaPenugasanWeb(id: Int, usernameKurir: String) {
+        val ref = db.collection(TRANSAKSI).document(id.toString())
+
+        db.runTransaction { tx ->
+            val d = tx.get(ref)
+            val status = d.getString("status")
+            val bisa = d.exists() &&
+                    d.getString("kurir_username") != usernameKurir &&
+                    status in listOf("Menunggu Validasi", "Diproses", "Ditugaskan")
+            if (bisa) {
+                tx.update(ref, mapOf("kurir_username" to usernameKurir, "status" to "Ditugaskan"))
+            }
+        }.addOnFailureListener { Log.e(TAG, "Gagal menerima penugasan $id", it) }
     }
 
     fun uploadBuktiPengantaran(id: Int, bukti: String, onResult: (Boolean) -> Unit = {}) {
