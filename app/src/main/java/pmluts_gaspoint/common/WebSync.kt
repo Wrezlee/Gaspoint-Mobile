@@ -27,6 +27,7 @@ object WebSync {
     fun kirimPesanan(
         firestoreId: Int,
         pembeli: String,
+        noHp: String,
         alamat: String,
         metode: String,
         total: Double,
@@ -35,6 +36,7 @@ object WebSync {
         val body = JSONObject()
             .put("firestore_id", firestoreId)
             .put("pembeli", pembeli)
+            .put("no_hp", noHp.ifBlank { "-" })
             .put("alamat", alamat)
             .put("metode_pembayaran", metode)
             .put("total_harga", total)
@@ -49,7 +51,10 @@ object WebSync {
     /** ID transaksi Firestore yang ditugaskan pengelola web ke kurir yang sedang login. */
     fun ambilPenugasan(onResult: (List<Int>) -> Unit) {
         panggil("GET", "/kurir/penugasan/mobile", null) { code, hasil ->
-            if (code != 200 || hasil == null) return@panggil
+            if (code != 200 || hasil == null) {
+                Log.w(TAG, "Web menolak ambil penugasan: $code")
+                return@panggil
+            }
             val larik = JSONObject(hasil).optJSONArray("penugasan") ?: return@panggil
             onResult((0 until larik.length()).map { larik.getInt(it) })
         }

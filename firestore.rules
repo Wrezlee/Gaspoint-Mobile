@@ -67,6 +67,19 @@ service cloud.firestore {
         );
     }
 
+    // Penugasan dari pengelola web: kurir mengambil pesanan aktif (belum Dikirim/Selesai) dengan hanya
+    // mengubah kurir_username ke dirinya dan status ke Ditugaskan. Tidak butuh izin baca.
+    // shortcut: server web tidak bisa menulis Firestore, jadi klaim dilakukan aplikasi kurir; kurir yang
+    // memodifikasi aplikasinya bisa mengambil pesanan aktif mana pun. Perketat dengan Admin SDK di server.
+    function courierCanClaimOrder() {
+      return isCourier()
+        && resource.data.status in ['Menunggu Validasi', 'Diproses', 'Ditugaskan']
+        && request.resource.data.status == 'Ditugaskan'
+        && request.resource.data.kurir_username == userDoc().username
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['kurir_username', 'status']);
+    }
+
     function buyerRestockMatchesCancellation(productId) {
       let orderId = request.resource.data.cancel_order_id;
       let orderPath = /databases/$(database)/documents/transaksi/$(orderId);
@@ -284,7 +297,8 @@ service cloud.firestore {
         );
       allow update: if isAdmin()
         || buyerCanCancelOrder(id)
-        || courierCanUpdateOrder();
+        || courierCanUpdateOrder()
+        || courierCanClaimOrder();
       allow delete: if isAdmin();
     }
 

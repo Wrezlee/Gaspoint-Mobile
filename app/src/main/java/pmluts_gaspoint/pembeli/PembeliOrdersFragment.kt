@@ -100,17 +100,17 @@ class PembeliOrdersFragment : Fragment() {
                 val canCancel = cursor.getInt(cursor.getColumnIndexOrThrow("can_cancel")) == 1
 
                 tvProduk.text = produk
-                tvStatus.text = status
+                tvStatus.text = labelStatus(status)
                 tvTotal.text = "Rp " + String.format(Locale.getDefault(), "%,.0f", total)
                 tvTanggal.text = "Tgl: $tanggal"
                 tvMetode.text = "Metode: $metode"
 
-                when (status) {
+                // Warna mengikuti label yang tampil (4 tahap), bukan status mentah Firestore.
+                when (labelStatus(status)) {
+                    "Menunggu" -> tvStatus.setBackgroundColor(android.graphics.Color.parseColor("#757575"))
                     "Diproses" -> tvStatus.setBackgroundColor(android.graphics.Color.parseColor("#FF9800"))
-                    "Dikirim" -> tvStatus.setBackgroundColor(android.graphics.Color.parseColor("#2196F3"))
+                    "Kurir dalam perjalanan" -> tvStatus.setBackgroundColor(android.graphics.Color.parseColor("#2196F3"))
                     "Selesai" -> tvStatus.setBackgroundColor(android.graphics.Color.parseColor("#4CAF50"))
-                    "Menunggu Validasi" -> tvStatus.setBackgroundColor(android.graphics.Color.parseColor("#757575"))
-                    "Ditugaskan" -> tvStatus.setBackgroundColor(android.graphics.Color.parseColor("#7E57C2"))
                     "Dibatalkan" -> tvStatus.setBackgroundColor(android.graphics.Color.parseColor("#F44336"))
                     else -> tvStatus.setBackgroundColor(android.graphics.Color.GRAY)
                 }
@@ -145,6 +145,14 @@ class PembeliOrdersFragment : Fragment() {
         }
     }
 
+    /** Status Firestore -> 4 tahap yang dilihat pembeli: Menunggu, Diproses, Kurir dalam perjalanan, Selesai. */
+    private fun labelStatus(status: String) = when (status) {
+        "Menunggu Validasi" -> "Menunggu"
+        "Diproses", "Ditugaskan" -> "Diproses"
+        "Dikirim", "Menunggu Konfirmasi Selesai" -> "Kurir dalam perjalanan"
+        else -> status
+    }
+
     private fun showDetailPesananDialog(
         produk: String,
         jumlah: Int,
@@ -163,7 +171,7 @@ class PembeliOrdersFragment : Fragment() {
             Tanggal: $tanggal
             Alamat: $alamat
             Metode Pembayaran: $metode
-            Status: $status
+            Status: ${labelStatus(status)}
             Total: Rp ${String.format(Locale.getDefault(), "%,.0f", total)}
         """.trimIndent()
 

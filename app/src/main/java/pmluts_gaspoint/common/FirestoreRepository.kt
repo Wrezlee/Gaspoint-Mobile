@@ -12,6 +12,7 @@ import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
@@ -955,7 +956,8 @@ object FirestoreRepository {
                     "items" to lines,
                     "items_by_product" to itemsByProduct,
                     "jumlah" to items.sumOf { it.quantity },
-                    "status" to if (metode == "QRIS") "Menunggu Validasi" else "Diproses",
+                    // Semua pesanan online (COD dan QRIS) menunggu persetujuan admin/kasir dulu.
+                    "status" to "Menunggu Validasi",
                     "pembeli" to pembeli,
                     "alamat" to alamat,
                     "total_harga" to total,
@@ -972,7 +974,9 @@ object FirestoreRepository {
             )
             next
         }.addOnSuccessListener { id ->
-            WebSync.kirimPesanan(id.toInt(), pembeli, alamat, metode, totalWeb, ringkasanWeb)
+            getNoHp { noHp ->
+                WebSync.kirimPesanan(id.toInt(), pembeli, noHp, alamat, metode, totalWeb, ringkasanWeb)
+            }
             onResult(true)
         }.addOnFailureListener {
             Log.e(TAG, "Gagal membuat pesanan pembeli", it)
@@ -1080,22 +1084,28 @@ object FirestoreRepository {
 
     /**
      * Tugas dari pengelola web: set kurir + status Ditugaskan di Firestore supaya tampil di antrean kurir
-     * dan di layar pembeli. Aman dipanggil berulang: pesanan yang sudah Dikirim/Selesai atau sudah milik
-     * kurir ini tidak disentuh; pesanan yang baru Ditugaskan ke kurir lain boleh dialihkan.
+     * dan di layar pembeli.
+     *
+     * Ditulis langsung (tanpa membaca dulu): aturan Firestore tidak mengizinkan kurir membaca pesanan yang
+     * belum miliknya, jadi transaksi baca-lalu-tulis selalu ditolak. Aturan hanya mengizinkan klaim pesanan
+     * aktif (belum Dikirim/Selesai) dengan mengubah kurir_username dan status saja (lihat firestore.rules).
+     * Ditolak aturan / dokumen tidak ada = pesanan memang tidak bisa diambil (mis. sudah dikirim), tidak
+     * diulang; gangguan jaringan memanggil onGagal agar dicoba lagi.
      */
-    fun terimaPenugasanWeb(id: Int, usernameKurir: String) {
-        val ref = db.collection(TRANSAKSI).document(id.toString())
-
-        db.runTransaction { tx ->
-            val d = tx.get(ref)
-            val status = d.getString("status")
-            val bisa = d.exists() &&
-                    d.getString("kurir_username") != usernameKurir &&
-                    status in listOf("Menunggu Validasi", "Diproses", "Ditugaskan")
-            if (bisa) {
-                tx.update(ref, mapOf("kurir_username" to usernameKurir, "status" to "Ditugaskan"))
+    fun terimaPenugasanWeb(id: Int, usernameKurir: String, onGagal: () -> Unit = {}) {
+        db.collection(TRANSAKSI).document(id.toString())
+            .update(mapOf("kurir_username" to usernameKurir, "status" to "Ditugaskan"))
+            .addOnFailureListener {
+                val kode = (it as? FirebaseFirestoreException)?.code
+                if (kode == FirebaseFirestoreException.Code.PERMISSION_DENIED ||
+                    kode == FirebaseFirestoreException.Code.NOT_FOUND
+                ) {
+                    Log.w(TAG, "Penugasan $id tidak bisa diambil ($kode)")
+                } else {
+                    Log.e(TAG, "Gagal menerima penugasan $id", it)
+                    onGagal()
+                }
             }
-        }.addOnFailureListener { Log.e(TAG, "Gagal menerima penugasan $id", it) }
     }
 
     fun uploadBuktiPengantaran(id: Int, bukti: String, onResult: (Boolean) -> Unit = {}) {

@@ -294,8 +294,8 @@ class AdminOrdersFragment : Fragment() {
             optionsList.add("Lihat Bukti Pembayaran")
         }
 
-        if (metode == "QRIS" && currentStatus == "Menunggu Validasi") {
-            optionsList.add("Validasi Pembayaran")
+        if (currentStatus == "Menunggu Validasi") {
+            optionsList.add(if (metode == "QRIS") "Validasi Pembayaran" else "Setujui Pesanan")
         }
 
         if (currentStatus == "Diproses") {
@@ -340,12 +340,13 @@ class AdminOrdersFragment : Fragment() {
                         )
                     }
 
-                    "Validasi Pembayaran" -> {
+                    "Validasi Pembayaran", "Setujui Pesanan" -> {
+                        val setujui = options[which] == "Setujui Pesanan"
                         FirestoreRepository.validasiPembayaran(id) { ok ->
                             if (ok && isAdded) {
                                 Toast.makeText(
                                     requireContext(),
-                                    "Pembayaran divalidasi",
+                                    if (setujui) "Pesanan disetujui" else "Pembayaran divalidasi",
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }

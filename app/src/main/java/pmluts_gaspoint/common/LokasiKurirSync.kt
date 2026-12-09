@@ -30,7 +30,7 @@ object LokasiKurirSync {
 
     private val io = Executors.newSingleThreadExecutor()
     private var callback: LocationCallback? = null
-    private val sudahDiterima = mutableSetOf<Int>() // supaya tiap tugas hanya diproses sekali per sesi kerja
+    private val sudahDiterima = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>() // tiap tugas diproses sekali per sesi kerja, kecuali gagal
 
     /** Izin lokasi harus sudah diberikan (lihat LokasiHelper). */
     @SuppressLint("MissingPermission")
@@ -44,7 +44,10 @@ object LokasiKurirSync {
                 // Kurir online = siap menerima tugas dari pengelola web.
                 WebSync.ambilPenugasan { ids ->
                     ids.filter { sudahDiterima.add(it) }
-                        .forEach { FirestoreRepository.terimaPenugasanWeb(it, username) }
+                        .forEach { id ->
+                            // Gagal (jaringan / aturan Firestore): lepas penanda supaya dicoba lagi 10 detik kemudian.
+                            FirestoreRepository.terimaPenugasanWeb(id, username) { sudahDiterima.remove(id) }
+                        }
                 }
             }
         }

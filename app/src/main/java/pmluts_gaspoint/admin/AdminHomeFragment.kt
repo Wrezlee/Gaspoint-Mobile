@@ -52,9 +52,9 @@ class AdminHomeFragment : Fragment() {
 
             binding.tvAdminNote.text =
                 if (summary.menungguValidasi > 0) {
-                    "Ada ${summary.menungguValidasi} pembayaran QRIS yang perlu divalidasi."
+                    "Ada ${summary.menungguValidasi} pesanan yang menunggu persetujuan."
                 } else {
-                    "Tidak ada pembayaran yang menunggu validasi saat ini."
+                    "Tidak ada pesanan yang menunggu persetujuan saat ini."
                 }
         }
     }
