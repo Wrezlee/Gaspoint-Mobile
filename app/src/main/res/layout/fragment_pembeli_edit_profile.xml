@@ -46,7 +46,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Perbarui nama, email, atau password akun"
+                    android:text="Perbarui nama, nomor HP, atau password akun"
                     android:textColor="@color/text_muted"
                     android:textSize="13sp" />
 
@@ -87,6 +87,20 @@
                     android:background="@color/bg_light"
                     android:hint="Email"
                     android:inputType="textEmailAddress"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:textColor="@color/text_dark"
+                    android:textColorHint="@color/text_muted" />
+
+                <EditText
+                    android:id="@+id/et_no_hp"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="12dp"
+                    android:background="@color/bg_light"
+                    android:hint="Nomor HP, boleh dikosongkan"
+                    android:inputType="phone"
+                    android:maxLength="16"
                     android:paddingStart="14dp"
                     android:paddingEnd="14dp"
                     android:textColor="@color/text_dark"

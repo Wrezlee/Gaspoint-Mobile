@@ -210,7 +210,9 @@ service cloud.firestore {
           signedIn()
           && request.auth.uid == uid
           && request.resource.data.role == resource.data.role
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['full_name'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['full_name', 'no_hp'])
+          && (!('no_hp' in request.resource.data)
+            || (request.resource.data.no_hp is string && request.resource.data.no_hp.size() <= 16))
         );
       allow delete: if isAdmin();
     }

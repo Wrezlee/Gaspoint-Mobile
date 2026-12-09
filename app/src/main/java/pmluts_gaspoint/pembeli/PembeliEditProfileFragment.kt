@@ -31,6 +31,10 @@ class PembeliEditProfileFragment : Fragment(R.layout.fragment_pembeli_edit_profi
         // Email adalah identitas login Firebase Authentication, jadi tidak bisa diubah di sini
         binding.etEmail.isEnabled = false
 
+        FirestoreRepository.getNoHp { noHp ->
+            if (isAdded) binding.etNoHp.setText(noHp)
+        }
+
         binding.btnBack.setOnClickListener {
             requireActivity().onBackPressedDispatcher.onBackPressed()
         }
@@ -38,6 +42,8 @@ class PembeliEditProfileFragment : Fragment(R.layout.fragment_pembeli_edit_profi
         binding.btnSimpan.setOnClickListener {
             val namaBaru = binding.etFullName.text.toString().trim()
             val passwordBaru = binding.etPassword.text.toString().trim()
+            // spasi dan strip dibuang; kosong = hapus nomor
+            val noHp = binding.etNoHp.text.toString().replace(Regex("[\\s-]"), "")
 
             if (namaBaru.isEmpty()) {
                 Toast.makeText(
@@ -48,10 +54,16 @@ class PembeliEditProfileFragment : Fragment(R.layout.fragment_pembeli_edit_profi
                 return@setOnClickListener
             }
 
+            if (noHp.isNotEmpty() && !Regex("^(\\+62|62|0)8[0-9]{7,11}$").matches(noHp)) {
+                binding.etNoHp.error = "Nomor HP tidak valid, contoh 081234567890"
+                return@setOnClickListener
+            }
+
             binding.btnSimpan.isEnabled = false
 
             FirestoreRepository.updateProfilPembeli(
                 namaBaru,
+                noHp,
                 passwordBaru
             ) { ok, error ->
                 if (!isAdded) return@updateProfilPembeli

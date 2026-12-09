@@ -43,7 +43,7 @@ data class DashboardSummary(
  * sehingga SimpleCursorAdapter di setiap layar tetap bisa dipakai.
  *
  * Koleksi Firestore:
- *  - users/{uid}          : username, role, full_name, email, kurir_aktif
+ *  - users/{uid}          : username, role, full_name, email, kurir_aktif, no_hp (opsional)
  *  - usernames/{username} : email, uid  (untuk login memakai username)
  *  - produk/{id}          : id, nama, harga, stok, deskripsi, kategori, gambar
  *  - transaksi/{id}       : id, nama_produk, jumlah, status, pembeli, alamat, total_harga,
@@ -412,12 +412,26 @@ object FirestoreRepository {
         batch.commit().addOnCompleteListener { onDone(it.isSuccessful) }
     }
 
+    /** Nomor HP pembeli yang sedang login; "" bila belum diisi atau gagal dimuat. */
+    fun getNoHp(onResult: (String) -> Unit) {
+        val uid = auth.currentUser?.uid
+        if (uid == null) {
+            onResult("")
+            return
+        }
+
+        db.collection(USERS).document(uid).get()
+            .addOnSuccessListener { onResult(it.getString("no_hp") ?: "") }
+            .addOnFailureListener { onResult("") }
+    }
+
     /**
-     * Mengubah nama dan (opsional) password pembeli yang sedang login.
+     * Mengubah nama, nomor HP (boleh kosong), dan (opsional) password pembeli yang sedang login.
      * Email tidak diubah di sini karena email adalah identitas login Firebase Auth.
      */
     fun updateProfilPembeli(
         fullName: String,
+        noHp: String,
         password: String,
         onResult: (Boolean, String?) -> Unit
     ) {
@@ -428,7 +442,7 @@ object FirestoreRepository {
             return
         }
 
-        db.collection(USERS).document(user.uid).update("full_name", fullName)
+        db.collection(USERS).document(user.uid).update(mapOf("full_name" to fullName, "no_hp" to noHp))
             .addOnSuccessListener {
                 if (password.isEmpty()) {
                     onResult(true, null)
