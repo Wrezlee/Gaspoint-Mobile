@@ -4,6 +4,7 @@ import pmluts_gaspoint.R
 import android.os.Bundle
 import pmluts_gaspoint.common.FcmHelper
 import pmluts_gaspoint.common.InAppMessagingHelper
+import pmluts_gaspoint.common.WebSync
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.navigation.fragment.NavHostFragment
@@ -23,6 +24,10 @@ class KurirDashboardActivity : AppCompatActivity() {
 
         // In-App Messaging: hanya Pembeli yang menerima pesan promo
         InAppMessagingHelper.setup("Kurir")
+
+        // Status pengantaran yang belum sampai ke web (jaringan putus) dikirim ulang.
+        WebSync.init(applicationContext)
+        WebSync.ulangiStatusTertunda()
 
         val navHostFragment = supportFragmentManager
             .findFragmentById(R.id.kurir_nav_host_fragment) as NavHostFragment

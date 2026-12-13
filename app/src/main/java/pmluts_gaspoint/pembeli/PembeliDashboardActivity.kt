@@ -5,6 +5,7 @@ import android.os.Bundle
 import pmluts_gaspoint.auth.MainActivity
 import pmluts_gaspoint.common.FcmHelper
 import pmluts_gaspoint.common.InAppMessagingHelper
+import pmluts_gaspoint.common.WebSync
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.navigation.fragment.NavHostFragment
@@ -28,6 +29,10 @@ class PembeliDashboardActivity : AppCompatActivity() {
 
         // In-App Messaging: hanya Pembeli yang menerima pesan promo
         InAppMessagingHelper.setup("Pembeli")
+
+        // Pembatalan yang belum sampai ke web (jaringan putus) dikirim ulang.
+        WebSync.init(applicationContext)
+        WebSync.ulangiStatusTertunda()
 
         val navHostFragment =
             supportFragmentManager.findFragmentById(

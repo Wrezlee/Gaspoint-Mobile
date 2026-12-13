@@ -24,6 +24,7 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import pmluts_gaspoint.R
 import pmluts_gaspoint.common.FirestoreRepository
+import pmluts_gaspoint.common.KurirAksi
 import pmluts_gaspoint.common.LokasiHelper
 import pmluts_gaspoint.common.PetaHelper
 import com.google.firebase.firestore.ListenerRegistration
@@ -376,14 +377,19 @@ class KurirAntrianFragment : Fragment() {
                 }
 
                 "Dikirim" -> {
-                    dialog.setPositiveButton("Upload Bukti") { _, _ ->
+                    dialog.setPositiveButton("Selesai Terkirim") { _, _ ->
+                        KurirAksi.konfirmasiTerkirim(requireContext(), idTransaksi)
+                    }
+                    dialog.setNegativeButton("Upload Bukti") { _, _ ->
                         selectedTransaksiId = idTransaksi
                         pilihSumberFoto()
                     }
                 }
 
                 "Menunggu Konfirmasi Selesai" -> {
-                    dialog.setPositiveButton("Menunggu Admin", null)
+                    dialog.setPositiveButton("Selesai Terkirim") { _, _ ->
+                        KurirAksi.konfirmasiTerkirim(requireContext(), idTransaksi)
+                    }
                 }
             }
 

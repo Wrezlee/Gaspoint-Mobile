@@ -901,6 +901,7 @@ object FirestoreRepository {
         // Diisi di dalam transaksi (bisa diulang), dipakai setelah sukses untuk mengabari web admin.
         var ringkasanWeb = ""
         var totalWeb = 0.0
+        var itemsWeb = emptyList<Triple<Int, String, Int>>()
 
         db.runTransaction { tx ->
             val counterSnapshot = tx.get(counterRef)
@@ -931,6 +932,9 @@ object FirestoreRepository {
             }
             ringkasanWeb = productSummary
             totalWeb = total
+            itemsWeb = lines.map {
+                Triple(it["product_id"] as Int, it["name"] as String, it["quantity"] as Int)
+            }
             val itemsByProduct = lines.associate { line ->
                 (line["product_id"] as Int).toString() to mapOf(
                     "name" to line["name"],
@@ -975,7 +979,7 @@ object FirestoreRepository {
             next
         }.addOnSuccessListener { id ->
             getNoHp { noHp ->
-                WebSync.kirimPesanan(id.toInt(), pembeli, noHp, alamat, metode, totalWeb, ringkasanWeb)
+                WebSync.kirimPesanan(id.toInt(), pembeli, noHp, alamat, metode, totalWeb, ringkasanWeb, itemsWeb)
             }
             onResult(true)
         }.addOnFailureListener {
@@ -1033,6 +1037,8 @@ object FirestoreRepository {
             )
             true
         }.addOnSuccessListener {
+            // Stok Firestore sudah kembali; web ikut menghapus pesanan dan mengembalikan stok barang tertaut.
+            if (it) WebSync.kirimStatus(id, "Dibatalkan")
             onResult(it)
         }.addOnFailureListener {
             Log.e(TAG, "Gagal membatalkan pesanan $id", it)
@@ -1056,7 +1062,21 @@ object FirestoreRepository {
     }
 
     fun updateStatus(id: Int, statusBaru: String, onResult: (Boolean) -> Unit = {}) {
-        updateTransaksi(id, mapOf("status" to statusBaru), onResult)
+        updateTransaksi(id, mapOf("status" to statusBaru)) { ok ->
+            if (ok) WebSync.kirimStatus(id, statusBaru) // web admin ikut berubah (hanya Dikirim/Selesai)
+            onResult(ok)
+        }
+    }
+
+    /**
+     * Kurir menekan "Selesai Terkirim": pesanan langsung Selesai, tampil Selesai di layar pembeli dan web.
+     * konfirmasi_kurir dipakai aturan Firestore untuk mengizinkan kurir pemilik pesanan menyelesaikannya.
+     */
+    fun tandaiTerkirim(id: Int, onResult: (Boolean) -> Unit = {}) {
+        updateTransaksi(id, mapOf("status" to "Selesai", "konfirmasi_kurir" to true)) { ok ->
+            if (ok) WebSync.kirimStatus(id, "Selesai")
+            onResult(ok)
+        }
     }
 
     fun tandaiDikirim(id: Int, onResult: (Boolean) -> Unit = {}) {
@@ -1141,9 +1161,11 @@ object FirestoreRepository {
             mapOf(
                 "status" to "Selesai",
                 "konfirmasi_qr" to true
-            ),
-            onResult
-        )
+            )
+        ) { ok ->
+            if (ok) WebSync.kirimStatus(id, "Selesai")
+            onResult(ok)
+        }
     }
 
     fun deleteTransaksi(id: Int, onResult: (Boolean) -> Unit = {}) {

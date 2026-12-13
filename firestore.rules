@@ -57,6 +57,15 @@ service cloud.firestore {
           )
           ||
           (
+            // Kurir menekan "Selesai Terkirim"
+            resource.data.status in ['Dikirim', 'Menunggu Konfirmasi Selesai']
+            && request.resource.data.status == 'Selesai'
+            && request.resource.data.konfirmasi_kurir == true
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['status', 'konfirmasi_kurir'])
+          )
+          ||
+          (
             // Konfirmasi lewat scan QR penerima
             resource.data.status in ['Dikirim', 'Menunggu Konfirmasi Selesai']
             && request.resource.data.status == 'Selesai'

@@ -37,11 +37,14 @@ object LokasiKurirSync {
     fun mulai(context: Context, username: String) {
         if (callback != null) return
 
+        WebSync.init(context)
+
         val cb = object : LocationCallback() {
             override fun onLocationResult(hasil: LocationResult) {
                 val l = hasil.lastLocation ?: return
                 kirim("POST", "latitude=${l.latitude}&longitude=${l.longitude}")
-                // Kurir online = siap menerima tugas dari pengelola web.
+                // Kurir online = siap menerima tugas dari pengelola web; status yang gagal terkirim dicoba lagi.
+                WebSync.ulangiStatusTertunda()
                 WebSync.ambilPenugasan { ids ->
                     ids.filter { sudahDiterima.add(it) }
                         .forEach { id ->

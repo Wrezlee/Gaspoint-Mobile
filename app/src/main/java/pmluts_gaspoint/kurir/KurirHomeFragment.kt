@@ -20,6 +20,7 @@ import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
 import pmluts_gaspoint.R
 import pmluts_gaspoint.common.FirestoreRepository
+import pmluts_gaspoint.common.KurirAksi
 import pmluts_gaspoint.common.LokasiHelper
 import pmluts_gaspoint.common.LokasiKurirSync
 import com.google.firebase.firestore.ListenerRegistration
@@ -337,7 +338,10 @@ class KurirHomeFragment : Fragment() {
                 }
 
                 "Dikirim" -> {
-                    dialog.setPositiveButton("Upload Bukti") { _, _ ->
+                    dialog.setPositiveButton("Selesai Terkirim") { _, _ ->
+                        KurirAksi.konfirmasiTerkirim(requireContext(), idTransaksi)
+                    }
+                    dialog.setNegativeButton("Upload Bukti") { _, _ ->
                         pilihBuktiPengantaran(idTransaksi)
                     }
 
@@ -350,6 +354,9 @@ class KurirHomeFragment : Fragment() {
                         dialog.setPositiveButton("Upload Bukti Lagi") { _, _ ->
                             pilihBuktiPengantaran(idTransaksi)
                         }
+                    }
+                    dialog.setNegativeButton("Selesai Terkirim") { _, _ ->
+                        KurirAksi.konfirmasiTerkirim(requireContext(), idTransaksi)
                     }
 
                 }
