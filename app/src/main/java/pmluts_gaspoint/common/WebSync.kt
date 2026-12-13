@@ -84,12 +84,12 @@ object WebSync {
 
     /**
      * Status pesanan yang diubah di Firestore (kurir menekan Dikirim / Selesai) -> status pesanan di web.
-     * Hanya Dikirim, Selesai, dan Dibatalkan (oleh pembeli, stok web ikut kembali) yang dikirim; status lain tidak punya padanan di web. Gangguan jaringan atau
+     * Hanya Ditugaskan (kurir menerima tugas, web menampilkan "Bertugas"), Dikirim, Selesai, dan Dibatalkan (oleh pembeli, stok web ikut kembali) yang dikirim; status lain tidak punya padanan di web. Gangguan jaringan atau
      * server (5xx) disimpan dan dicoba lagi lewat ulangiStatusTertunda; penolakan 4xx dibuang karena
      * percuma diulang. Web hanya memajukan status, jadi mengirim dua kali tidak berbahaya.
      */
     fun kirimStatus(firestoreId: Int, status: String) {
-        if (status != "Dikirim" && status != "Selesai" && status != "Dibatalkan") return
+        if (status != "Ditugaskan" && status != "Dikirim" && status != "Selesai" && status != "Dibatalkan") return
 
         val entri = "$firestoreId:$status"
         val body = JSONObject().put("status", status).toString()

@@ -1115,6 +1115,7 @@ object FirestoreRepository {
     fun terimaPenugasanWeb(id: Int, usernameKurir: String, onGagal: () -> Unit = {}) {
         db.collection(TRANSAKSI).document(id.toString())
             .update(mapOf("kurir_username" to usernameKurir, "status" to "Ditugaskan"))
+            .addOnSuccessListener { WebSync.kirimStatus(id, "Ditugaskan") } // web: status menjadi "Bertugas"
             .addOnFailureListener {
                 val kode = (it as? FirebaseFirestoreException)?.code
                 if (kode == FirebaseFirestoreException.Code.PERMISSION_DENIED ||
