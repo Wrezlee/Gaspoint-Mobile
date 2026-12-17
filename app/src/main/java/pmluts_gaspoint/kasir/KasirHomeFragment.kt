@@ -21,8 +21,6 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
 import androidx.core.widget.addTextChangedListener
 import androidx.fragment.app.Fragment
-import kotlinx.coroutines.launch
-import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import com.google.android.material.card.MaterialCardView
 import pmluts_gaspoint.R
@@ -158,11 +156,10 @@ class KasirHomeFragment : Fragment() {
     }
 
     private fun loadProduk() {
-        lifecycleScope.launch {
-            val cursor = FirestoreRepository.getAllProduk()
+        FirestoreRepository.getAllProduk { cursor ->
             if (_binding == null) {
                 cursor.close()
-                return@launch
+                return@getAllProduk
             }
 
             listProduk.clear()

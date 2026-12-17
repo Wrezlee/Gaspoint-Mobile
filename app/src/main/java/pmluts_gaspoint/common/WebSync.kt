@@ -138,6 +138,7 @@ object WebSync {
                     conn.readTimeout = 5000
                     conn.setRequestProperty("Authorization", "Bearer ${token.token}")
                     conn.setRequestProperty("Accept", "application/json")
+                    FcmHelper.token?.let { conn.setRequestProperty("X-FCM-Token", it) }
                     if (json != null) {
                         conn.doOutput = true
                         conn.setRequestProperty("Content-Type", "application/json")

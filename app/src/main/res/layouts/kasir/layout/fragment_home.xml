@@ -54,6 +54,17 @@
             android:layout_marginTop="8dp"
             android:background="@color/white" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_scan_tabung"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:text="Scan Tabung (Kamera)"
+            android:textAllCaps="false"
+            android:textColor="@color/white"
+            app:backgroundTint="@color/primary"
+            app:cornerRadius="14dp" />
+
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rv_produk_kasir"
             android:layout_width="match_parent"

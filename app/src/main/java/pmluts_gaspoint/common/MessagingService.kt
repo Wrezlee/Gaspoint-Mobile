@@ -26,6 +26,7 @@ class MessagingService : FirebaseMessagingService() {
     // ketika FCM memberikan token baru
     override fun onNewToken(token: String) {
         Log.d(TAG, "token baru = $token")
+        FcmHelper.token = token
     }
 
     // ketika aplikasi menerima pesan dari FCM

@@ -34,8 +34,16 @@ object FcmHelper {
     const val KEY_TITLE = "title"
     const val KEY_BODY = "body"
 
+    /**
+     * Token FCM perangkat ini. WebSync menyertakannya (header X-FCM-Token) di setiap panggilan ke web,
+     * supaya server bisa mengirim notifikasi ke kurir yang ditugaskan dan ke pembeli yang memesan.
+     */
+    @Volatile
+    var token: String? = null
+
     /** Dipanggil sekali di onCreate() Activity. */
     fun setup(activity: ComponentActivity) {
+        Firebase.messaging.token.addOnSuccessListener { token = it }
         createChannel(activity)
         subscribeToTopic(activity)
         askNotificationPermission(activity)
