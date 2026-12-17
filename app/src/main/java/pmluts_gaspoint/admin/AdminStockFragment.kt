@@ -15,6 +15,8 @@ import android.view.ViewGroup
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 import pmluts_gaspoint.R
 import pmluts_gaspoint.common.FirestoreRepository
 import com.google.firebase.firestore.ListenerRegistration
@@ -231,7 +233,8 @@ class AdminStockFragment : Fragment() {
                         Toast.LENGTH_SHORT
                     ).show()
                 } else {
-                    FirestoreRepository.tambahStokProduk(produk.id, jumlah) { ok ->
+                    lifecycleScope.launch {
+                        val ok = FirestoreRepository.tambahStokProduk(produk.id, jumlah)
                         if (isAdded) {
                             Toast.makeText(
                                 requireContext(),
@@ -252,7 +255,8 @@ class AdminStockFragment : Fragment() {
             .setTitle("Hapus Produk")
             .setMessage("Apakah Anda yakin ingin menghapus $nama?")
             .setPositiveButton("Ya") { _, _ ->
-                FirestoreRepository.deleteProduk(id) { ok ->
+                lifecycleScope.launch {
+                    val ok = FirestoreRepository.deleteProduk(id)
                     if (isAdded) {
                         Toast.makeText(
                             requireContext(),
@@ -337,15 +341,16 @@ class AdminStockFragment : Fragment() {
                     // simpan data produk ke Firestore (gambar = URL Supabase Storage)
                     val simpan: (String) -> Unit = { gambar ->
                         if (isEdit && produk != null) {
-                            FirestoreRepository.updateProduk(
-                                produk.id,
-                                nama,
-                                harga,
-                                stok,
-                                deskripsi,
-                                kategori,
-                                gambar
-                            ) { ok ->
+                            lifecycleScope.launch {
+                                val ok = FirestoreRepository.updateProduk(
+                                    produk.id,
+                                    nama,
+                                    harga,
+                                    stok,
+                                    deskripsi,
+                                    kategori,
+                                    gambar
+                                )
                                 if (isAdded) {
                                     Toast.makeText(
                                         requireContext(),
@@ -355,14 +360,15 @@ class AdminStockFragment : Fragment() {
                                 }
                             }
                         } else {
-                            FirestoreRepository.addProduk(
-                                nama,
-                                harga,
-                                stok,
-                                deskripsi,
-                                kategori,
-                                gambar
-                            ) { ok ->
+                            lifecycleScope.launch {
+                                val ok = FirestoreRepository.addProduk(
+                                    nama,
+                                    harga,
+                                    stok,
+                                    deskripsi,
+                                    kategori,
+                                    gambar
+                                )
                                 if (isAdded) {
                                     Toast.makeText(
                                         requireContext(),

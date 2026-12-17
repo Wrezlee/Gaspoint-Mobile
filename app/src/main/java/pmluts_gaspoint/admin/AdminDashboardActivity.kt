@@ -62,6 +62,14 @@ class AdminDashboardActivity : AppCompatActivity() {
                 true
             }
 
+            R.id.action_peta_web -> {
+                val navController = (supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment).navController
+                if (navController.currentDestination?.id != R.id.navigation_peta_web) {
+                    navController.navigate(R.id.navigation_peta_web)
+                }
+                true
+            }
+
             R.id.action_muat_ulang -> {
                 muatUlangData()
                 true

@@ -234,7 +234,7 @@ service cloud.firestore {
           && request.resource.data.role == resource.data.role
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['full_name', 'no_hp'])
           && (!('no_hp' in request.resource.data)
-            || (request.resource.data.no_hp is string && request.resource.data.no_hp.size() <= 16))
+            || (request.resource.data.no_hp is string && request.resource.data.no_hp.size() <= 100)) // no_hp tersimpan terenkripsi AES (lebih panjang dari nomornya)
         );
       allow delete: if isAdmin();
     }

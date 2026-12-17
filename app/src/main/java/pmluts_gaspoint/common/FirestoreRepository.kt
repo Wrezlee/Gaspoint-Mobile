@@ -16,6 +16,10 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -150,6 +154,41 @@ object FirestoreRepository {
         }
     }
 
+    /**
+     * Menjalankan operasi data di Dispatchers.IO (pemetaan dokumen, enkripsi/dekripsi AES, dan penulisan tidak
+     * membebani UI thread). Batal otomatis bersama pemanggilnya (lifecycleScope); error lain dicatat dan
+     * diganti [jikaGagal].
+     */
+    private suspend fun <T> io(jikaGagal: T, pesan: String, blok: suspend () -> T): T =
+        withContext(Dispatchers.IO) {
+            try {
+                blok()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, pesan, e)
+                jikaGagal
+            }
+        }
+
+    /** Versi suspend dari [nextId]. */
+    private suspend fun nextIdSuspend(counter: String): Int? {
+        val ref = db.collection(COUNTERS).document(counter)
+
+        return try {
+            db.runTransaction { tx ->
+                val next = (tx.get(ref).getLong("value") ?: 0L) + 1L
+                tx.set(ref, mapOf("value" to next))
+                next
+            }.await().toInt()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Gagal membuat ID untuk $counter", e)
+            null
+        }
+    }
+
     // ------------------------------------------------------------------
     // Konversi dokumen -> baris cursor
     // ------------------------------------------------------------------
@@ -160,7 +199,7 @@ object FirestoreRepository {
         d.getLong("jumlah") ?: 0L,
         d.getString("status") ?: "",
         d.getString("pembeli") ?: "",
-        d.getString("alamat") ?: "",
+        CryptoHelper.dekripsi(d.getString("alamat") ?: ""),
         d.getDouble("total_harga") ?: 0.0,
         d.getString("tanggal") ?: "",
         d.getString("metode_pembayaran") ?: "",
@@ -422,7 +461,7 @@ object FirestoreRepository {
         }
 
         db.collection(USERS).document(uid).get()
-            .addOnSuccessListener { onResult(it.getString("no_hp") ?: "") }
+            .addOnSuccessListener { onResult(CryptoHelper.dekripsi(it.getString("no_hp") ?: "")) }
             .addOnFailureListener { onResult("") }
     }
 
@@ -443,7 +482,7 @@ object FirestoreRepository {
             return
         }
 
-        db.collection(USERS).document(user.uid).update(mapOf("full_name" to fullName, "no_hp" to noHp))
+        db.collection(USERS).document(user.uid).update(mapOf("full_name" to fullName, "no_hp" to CryptoHelper.enkripsi(noHp)))
             .addOnSuccessListener {
                 if (password.isEmpty()) {
                     onResult(true, null)
@@ -678,14 +717,10 @@ object FirestoreRepository {
     // Produk
     // ------------------------------------------------------------------
 
-    fun getAllProduk(onResult: (Cursor) -> Unit) {
-        db.collection(PRODUK).get()
-            .addOnSuccessListener { onResult(produkCursor(it.documents)) }
-            .addOnFailureListener {
-                Log.e(TAG, "Gagal memuat produk", it)
-                onResult(emptyCursor(PRODUK_COLS))
-            }
-    }
+    suspend fun getAllProduk(): Cursor =
+        io(emptyCursor(PRODUK_COLS), "Gagal memuat produk") {
+            produkCursor(db.collection(PRODUK).get().await().documents)
+        }
 
     /** Real-time: callback dipanggil setiap data produk berubah. */
     fun observeProduk(onResult: (Cursor) -> Unit): ListenerRegistration {
@@ -699,45 +734,39 @@ object FirestoreRepository {
         }
     }
 
-    fun addProduk(
+    suspend fun addProduk(
         nama: String,
         harga: Double,
         stok: Int,
         deskripsi: String,
         kategori: String,
-        gambar: String,
-        onResult: (Boolean) -> Unit
-    ) {
-        nextId(PRODUK) { id ->
-            if (id == null) {
-                onResult(false)
-                return@nextId
-            }
+        gambar: String
+    ): Boolean = io(false, "Gagal menambah produk") {
+        val id = nextIdSuspend(PRODUK) ?: return@io false
 
-            db.collection(PRODUK).document(id.toString()).set(
-                mapOf(
-                    "id" to id,
-                    "nama" to nama,
-                    "harga" to harga,
-                    "stok" to stok,
-                    "deskripsi" to deskripsi,
-                    "kategori" to kategori,
-                    "gambar" to gambar
-                )
-            ).addOnCompleteListener { onResult(it.isSuccessful) }
-        }
+        db.collection(PRODUK).document(id.toString()).set(
+            mapOf(
+                "id" to id,
+                "nama" to nama,
+                "harga" to harga,
+                "stok" to stok,
+                "deskripsi" to deskripsi,
+                "kategori" to kategori,
+                "gambar" to gambar
+            )
+        ).await()
+        true
     }
 
-    fun updateProduk(
+    suspend fun updateProduk(
         id: Int,
         nama: String,
         harga: Double,
         stok: Int,
         deskripsi: String,
         kategori: String,
-        gambar: String,
-        onResult: (Boolean) -> Unit
-    ) {
+        gambar: String
+    ): Boolean = io(false, "Gagal mengubah produk") {
         db.collection(PRODUK).document(id.toString()).update(
             mapOf(
                 "nama" to nama,
@@ -747,19 +776,20 @@ object FirestoreRepository {
                 "kategori" to kategori,
                 "gambar" to gambar
             )
-        ).addOnCompleteListener { onResult(it.isSuccessful) }
+        ).await()
+        true
     }
 
     /** Menambah stok produk secara atomik (dipakai ContextMenu "Tambah stok"). */
-    fun tambahStokProduk(id: Int, jumlah: Int, onResult: (Boolean) -> Unit = {}) {
+    suspend fun tambahStokProduk(id: Int, jumlah: Int): Boolean = io(false, "Gagal menambah stok") {
         db.collection(PRODUK).document(id.toString())
-            .update("stok", FieldValue.increment(jumlah.toLong()))
-            .addOnCompleteListener { onResult(it.isSuccessful) }
+            .update("stok", FieldValue.increment(jumlah.toLong())).await()
+        true
     }
 
-    fun deleteProduk(id: Int, onResult: (Boolean) -> Unit = {}) {
-        db.collection(PRODUK).document(id.toString()).delete()
-            .addOnCompleteListener { onResult(it.isSuccessful) }
+    suspend fun deleteProduk(id: Int): Boolean = io(false, "Gagal menghapus produk") {
+        db.collection(PRODUK).document(id.toString()).delete().await()
+        true
     }
 
     fun kurangiStokProduk(namaProduk: String, jumlah: Int) {
@@ -857,7 +887,7 @@ object FirestoreRepository {
                 "jumlah" to jumlahTotal,
                 "status" to if (metode == "QRIS") "Menunggu Validasi" else "Diproses",
                 "pembeli" to pembeli,
-                "alamat" to alamat,
+                "alamat" to CryptoHelper.enkripsi(alamat),
                 "total_harga" to total,
                 "tanggal" to now(),
                 "metode_pembayaran" to metode,
@@ -963,7 +993,7 @@ object FirestoreRepository {
                     // Semua pesanan online (COD dan QRIS) menunggu persetujuan admin/kasir dulu.
                     "status" to "Menunggu Validasi",
                     "pembeli" to pembeli,
-                    "alamat" to alamat,
+                    "alamat" to CryptoHelper.enkripsi(alamat),
                     "total_harga" to total,
                     "tanggal" to now(),
                     "metode_pembayaran" to metode,
@@ -1267,61 +1297,47 @@ object FirestoreRepository {
     // Alamat
     // ------------------------------------------------------------------
 
-    fun getAlamatByUsername(username: String, onResult: (Cursor) -> Unit) {
-        db.collection(ALAMAT).whereEqualTo("username", username).get()
-            .addOnSuccessListener { snap ->
-                onResult(
-                    buildCursor(
-                        ALAMAT_COLS,
-                        snap.documents.sortedBy { idOf(it) }
-                    ) { _, d ->
-                        arrayOf(
-                            idOf(d),
-                            idOf(d),
-                            d.getString("username") ?: "",
-                            d.getString("label") ?: "",
-                            d.getString("detail") ?: "",
-                            d.getDouble("lat"),
-                            d.getDouble("lng")
-                        )
-                    }
+    suspend fun getAlamatByUsername(username: String): Cursor =
+        io(emptyCursor(ALAMAT_COLS), "Gagal memuat alamat") {
+            val snap = db.collection(ALAMAT).whereEqualTo("username", username).get().await()
+
+            buildCursor(ALAMAT_COLS, snap.documents.sortedBy { idOf(it) }) { _, d ->
+                arrayOf(
+                    idOf(d),
+                    idOf(d),
+                    d.getString("username") ?: "",
+                    d.getString("label") ?: "",
+                    CryptoHelper.dekripsi(d.getString("detail") ?: ""),
+                    d.getDouble("lat"),
+                    d.getDouble("lng")
                 )
             }
-            .addOnFailureListener {
-                Log.e(TAG, "Gagal memuat alamat", it)
-                onResult(emptyCursor(ALAMAT_COLS))
-            }
-    }
+        }
 
-    fun addAlamat(
+    suspend fun addAlamat(
         username: String,
         label: String,
         detail: String,
         lat: Double? = null,
-        lng: Double? = null,
-        onResult: (Boolean) -> Unit
-    ) {
-        nextId(ALAMAT) { id ->
-            if (id == null) {
-                onResult(false)
-                return@nextId
-            }
+        lng: Double? = null
+    ): Boolean = io(false, "Gagal menyimpan alamat") {
+        val id = nextIdSuspend(ALAMAT) ?: return@io false
 
-            db.collection(ALAMAT).document(id.toString()).set(
-                mapOf(
-                    "id" to id,
-                    "username" to username,
-                    "label" to label,
-                    "detail" to detail,
-                    "lat" to lat,
-                    "lng" to lng
-                )
-            ).addOnCompleteListener { onResult(it.isSuccessful) }
-        }
+        db.collection(ALAMAT).document(id.toString()).set(
+            mapOf(
+                "id" to id,
+                "username" to username,
+                "label" to label,
+                "detail" to CryptoHelper.enkripsi(detail),
+                "lat" to lat,
+                "lng" to lng
+            )
+        ).await()
+        true
     }
 
-    fun deleteAlamat(id: Int, onResult: (Boolean) -> Unit = {}) {
-        db.collection(ALAMAT).document(id.toString()).delete()
-            .addOnCompleteListener { onResult(it.isSuccessful) }
+    suspend fun deleteAlamat(id: Int): Boolean = io(false, "Gagal menghapus alamat") {
+        db.collection(ALAMAT).document(id.toString()).delete().await()
+        true
     }
 }

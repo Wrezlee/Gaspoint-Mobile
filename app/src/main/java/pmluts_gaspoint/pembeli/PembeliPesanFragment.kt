@@ -16,6 +16,8 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
 import androidx.core.widget.addTextChangedListener
 import androidx.fragment.app.Fragment
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import pmluts_gaspoint.R
 import pmluts_gaspoint.common.FirestoreRepository
@@ -228,10 +230,11 @@ class PembeliPesanFragment : Fragment(R.layout.fragment_pembeli_pesan) {
     }
 
     private fun loadProduk() {
-        FirestoreRepository.getAllProduk { cursor ->
+        lifecycleScope.launch {
+            val cursor = FirestoreRepository.getAllProduk()
             if (!isAdded) {
                 cursor.close()
-                return@getAllProduk
+                return@launch
             }
 
             listProduk.clear()
@@ -337,10 +340,11 @@ class PembeliPesanFragment : Fragment(R.layout.fragment_pembeli_pesan) {
             binding.actAlamat.setText(selectedAlamat, false)
         }
 
-        FirestoreRepository.getAlamatByUsername(username) { cursor ->
+        lifecycleScope.launch {
+            val cursor = FirestoreRepository.getAlamatByUsername(username)
             if (!isAdded) {
                 cursor.close()
-                return@getAlamatByUsername
+                return@launch
             }
 
             val alamatList = mutableListOf<String>()

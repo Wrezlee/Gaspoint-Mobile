@@ -109,6 +109,12 @@
             android:launchMode="singleTop"
             android:label="Pembeli Dashboard" />
 
+        <!-- CameraX: foto bukti pengantaran; potret saja agar orientasi hasil foto konsisten -->
+        <activity
+            android:name=".kurir.FotoBuktiActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
         <activity
             android:name=".kurir.KurirDashboardActivity"
             android:exported="false"

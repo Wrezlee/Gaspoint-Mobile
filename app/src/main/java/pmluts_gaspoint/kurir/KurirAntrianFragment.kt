@@ -15,8 +15,9 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
-import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import org.osmdroid.util.BoundingBox
@@ -27,9 +28,9 @@ import pmluts_gaspoint.common.FirestoreRepository
 import pmluts_gaspoint.common.KurirAksi
 import pmluts_gaspoint.common.LokasiHelper
 import pmluts_gaspoint.common.PetaHelper
+import pmluts_gaspoint.common.RuteHelper
 import com.google.firebase.firestore.ListenerRegistration
 import pmluts_gaspoint.databinding.FragmentKurirAntrianBinding
-import java.io.File
 import java.util.Locale
 
 class KurirAntrianFragment : Fragment() {
@@ -40,7 +41,6 @@ class KurirAntrianFragment : Fragment() {
     private var listener: ListenerRegistration? = null
 
     private var selectedTransaksiId = -1
-    private var cameraImageUri: Uri? = null
 
     private val pilihGaleriLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -60,12 +60,13 @@ class KurirAntrianFragment : Fragment() {
             }
         }
 
+    // CameraX: layar kamera dalam aplikasi (FotoBuktiActivity); hasilnya Uri foto, null bila dibatalkan
     private val kameraLauncher =
-        registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        registerForActivityResult(AmbilFotoCameraX()) { uri ->
 
-            if (success && cameraImageUri != null && selectedTransaksiId != -1) {
+            if (uri != null && selectedTransaksiId != -1) {
 
-                kirimBuktiPengantaran(selectedTransaksiId, cameraImageUri!!)
+                kirimBuktiPengantaran(selectedTransaksiId, uri)
             }
         }
 
@@ -417,27 +418,7 @@ class KurirAntrianFragment : Fragment() {
     }
 
     private fun bukaKamera() {
-        val folder = File(
-            requireContext().filesDir,
-            "bukti_pengantaran"
-        )
-
-        if (!folder.exists()) {
-            folder.mkdirs()
-        }
-
-        val imageFile = File(
-            folder,
-            "pengantaran_${System.currentTimeMillis()}.jpg"
-        )
-
-        cameraImageUri = FileProvider.getUriForFile(
-            requireContext(),
-            "${requireContext().packageName}.fileprovider",
-            imageFile
-        )
-
-        kameraLauncher.launch(cameraImageUri)
+        kameraLauncher.launch(Unit)
     }
 
     /**
@@ -512,7 +493,21 @@ class KurirAntrianFragment : Fragment() {
                     true,
                     120
                 )
-                tvInfo.text = "Penanda biru: posisi Anda. Penanda merah: alamat pembeli."
+                tvInfo.text = "Penanda biru: posisi Anda. Penanda merah: alamat pembeli. Mencari rute..."
+
+                // OSM routing: garis rute jalan dari posisi kurir ke alamat pembeli
+                lifecycleScope.launch {
+                    val rute = RuteHelper.ambil(posisiKurir, tujuan)
+                    if (!dialog.isShowing) return@launch
+
+                    if (rute == null) {
+                        tvInfo.text = "Penanda biru: posisi Anda. Penanda merah: alamat pembeli. Rute tidak tersedia, cek internet."
+                    } else {
+                        PetaHelper.gambarRute(map, rute.titik, "Rute pengantaran")
+                        map.zoomToBoundingBox(BoundingBox.fromGeoPointsSafe(rute.titik), true, 120)
+                        tvInfo.text = "Garis biru: rute ke pembeli (${RuteHelper.ringkas(rute)})."
+                    }
+                }
             } else {
                 map.controller.animateTo(posisiKurir)
             }

@@ -63,7 +63,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Belum ada titik lokasi. Gunakan GPS atau ketuk peta."
+            android:text="Belum ada titik lokasi. Gunakan GPS atau ketuk peta di area hijau (jangkauan antar)."
             android:textColor="@color/text_muted"
             android:textSize="12sp" />
 

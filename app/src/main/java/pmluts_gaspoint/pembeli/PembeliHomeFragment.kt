@@ -62,6 +62,10 @@ class PembeliHomeFragment : Fragment() {
             )
         }
 
+        binding.cardAsisten.setOnClickListener {
+            findNavController().navigate(R.id.navigation_pembeli_asisten)
+        }
+
         binding.cardTokoOffline.setOnLongClickListener {
 
             val intent = Intent(

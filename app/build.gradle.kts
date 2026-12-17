@@ -66,6 +66,10 @@ dependencies {
     implementation("com.google.firebase:firebase-messaging")
     //libarry firebase in-app messaging
     implementation("com.google.firebase:firebase-inappmessaging-display")
+    //library firebase AI Logic (Gemini): API key tidak tertanam di APK
+    implementation("com.google.firebase:firebase-ai")
+    //AI Logic mewajibkan App Check. shortcut: provider debug (token didaftarkan di Console), ganti Play Integrity untuk rilis
+    implementation("com.google.firebase:firebase-appcheck-debug")
     val supabaseVersion = "2.3.1"
     val ktorVersion = "2.3.11"
     //menyesuaikan versi modul Supabase & Ktor agar konsisten
@@ -75,6 +79,19 @@ dependencies {
     implementation("io.github.jan-tennert.supabase:storage-kt")
     implementation("io.ktor:ktor-client-android")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json")
+    //CameraX: kamera dalam aplikasi untuk foto bukti pengantaran (kurir)
+    val cameraxVersion = "1.3.4"
+    implementation("androidx.camera:camera-core:$cameraxVersion")
+    implementation("androidx.camera:camera-camera2:$cameraxVersion")
+    implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
+    implementation("androidx.camera:camera-view:$cameraxVersion")
+    //Coroutine: operasi data (select/insert/update/delete) berupa suspend function di Dispatchers.IO
+    val coroutinesVersion = "1.8.1"
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:$coroutinesVersion")
+    //Task.await() untuk memanggil Firebase/Firestore dari coroutine
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:$coroutinesVersion")
+    //lifecycleScope: coroutine otomatis batal saat layar ditutup
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     //penampil gambar UI
     implementation("io.coil-kt:coil:2.6.0")
 

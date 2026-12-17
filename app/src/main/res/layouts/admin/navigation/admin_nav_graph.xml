@@ -34,4 +34,11 @@
         android:name="pmluts_gaspoint.admin.AdminReportsFragment"
         android:label="Laporan"
         tools:layout="@layout/fragment_admin_reports" />
+
+    <!-- WebView: halaman Peta Kurir dari aplikasi web; dibuka lewat menu titik tiga -->
+    <fragment
+        android:id="@+id/navigation_peta_web"
+        android:name="pmluts_gaspoint.admin.AdminWebFragment"
+        android:label="Peta Kurir (Web)"
+        tools:layout="@layout/fragment_admin_web" />
 </navigation>

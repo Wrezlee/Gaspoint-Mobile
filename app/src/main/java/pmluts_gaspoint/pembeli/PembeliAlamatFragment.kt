@@ -12,6 +12,8 @@ import android.widget.SimpleCursorAdapter
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
@@ -140,7 +142,8 @@ class PembeliAlamatFragment : Fragment() {
 
                         .setPositiveButton("Hapus") { _, _ ->
 
-                            FirestoreRepository.deleteAlamat(id) { ok ->
+                            lifecycleScope.launch {
+                                val ok = FirestoreRepository.deleteAlamat(id)
                                 if (isAdded) {
                                     if (ok) loadAlamat()
 
@@ -165,7 +168,8 @@ class PembeliAlamatFragment : Fragment() {
 
         binding.lvAlamat.adapter = adapter
 
-        FirestoreRepository.getAlamatByUsername(username) { cursor ->
+        lifecycleScope.launch {
+            val cursor = FirestoreRepository.getAlamatByUsername(username)
             if (_binding == null) {
                 cursor.close()
             } else {
@@ -214,11 +218,15 @@ class PembeliAlamatFragment : Fragment() {
         var pilihanLng: Double? = null
         var markerPilihan: Marker? = null
 
+        // Peta dibuka di sekitar toko; area hijau = jangkauan antar
         PetaHelper.siapkanPeta(
             mapPilih,
-            PetaHelper.PUSAT_INDONESIA,
-            5.0
+            PetaHelper.PUSAT_TOKO,
+            11.0
         )
+
+        val batasKm = (PetaHelper.RADIUS_LAYANAN_M / 1000).toInt()
+        val pesanDiLuarArea = "⚠️ Di luar area layanan (maks. $batasKm km dari toko). Pilih titik di area hijau."
 
         // Memindahkan penanda ke titik baru dan memperbarui status koordinat
         fun pasangTitik(titik: GeoPoint) {
@@ -237,8 +245,16 @@ class PembeliAlamatFragment : Fragment() {
 
         // OSM: ketuk peta untuk memindahkan penanda
         PetaHelper.pasangKetukPeta(mapPilih) { titik ->
-            pasangTitik(titik)
+            if (PetaHelper.dalamAreaLayanan(titik)) {
+                pasangTitik(titik)
+            } else {
+                tvStatus.text = pesanDiLuarArea
+            }
         }
+
+        // OSM polygon: area layanan toko (setelah pasangKetukPeta agar ketukan di dalam area tetap sampai)
+        PetaHelper.gambarAreaLayanan(mapPilih)
+        PetaHelper.tambahMarker(mapPilih, PetaHelper.PUSAT_TOKO, "Toko GasPoint")
 
         // GPS: ambil lokasi saat ini lalu pusatkan peta ke sana
         btnGps.setOnClickListener {
@@ -260,9 +276,14 @@ class PembeliAlamatFragment : Fragment() {
                     tvStatus.text = "Lokasi tidak terdeteksi. Pastikan GPS aktif, atau ketuk peta."
                 } else {
                     val titik = GeoPoint(lokasi.latitude, lokasi.longitude)
-                    mapPilih.controller.setZoom(17.0)
-                    mapPilih.controller.setCenter(titik)
-                    pasangTitik(titik)
+
+                    if (PetaHelper.dalamAreaLayanan(titik)) {
+                        mapPilih.controller.setZoom(17.0)
+                        mapPilih.controller.setCenter(titik)
+                        pasangTitik(titik)
+                    } else {
+                        tvStatus.text = pesanDiLuarArea
+                    }
                 }
             }
         }
@@ -301,13 +322,14 @@ class PembeliAlamatFragment : Fragment() {
                     detail.isNotEmpty()
                 ) {
 
-                    FirestoreRepository.addAlamat(
-                        username,
-                        label,
-                        detail,
-                        pilihanLat,
-                        pilihanLng
-                    ) { ok ->
+                    lifecycleScope.launch {
+                        val ok = FirestoreRepository.addAlamat(
+                            username,
+                            label,
+                            detail,
+                            pilihanLat,
+                            pilihanLng
+                        )
                         if (isAdded) {
                             if (ok) loadAlamat()
 

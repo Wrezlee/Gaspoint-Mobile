@@ -41,4 +41,10 @@
         android:label="Ubah Profil"
         tools:layout="@layout/fragment_pembeli_edit_profile" />
 
+    <fragment
+        android:id="@+id/navigation_pembeli_asisten"
+        android:name="pmluts_gaspoint.pembeli.PembeliAsistenFragment"
+        android:label="Asisten GasPoint"
+        tools:layout="@layout/fragment_pembeli_asisten" />
+
 </navigation>

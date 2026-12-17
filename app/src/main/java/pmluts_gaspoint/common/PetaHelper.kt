@@ -1,6 +1,7 @@
 package pmluts_gaspoint.common
 
 import android.content.Context
+import android.graphics.Color
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
@@ -8,6 +9,8 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.MapEventsOverlay
+import org.osmdroid.views.overlay.Polygon
+import org.osmdroid.views.overlay.Polyline
 import java.io.File
 
 /**
@@ -18,6 +21,13 @@ object PetaHelper {
 
     /** Pusat default (tengah Indonesia) saat belum ada titik lokasi. */
     val PUSAT_INDONESIA = GeoPoint(-2.5, 118.0)
+
+    /**
+     * Titik toko dan jangkauan antar (area layanan).
+     * shortcut: koordinat diisi manual; ganti dengan lokasi toko sebenarnya.
+     */
+    val PUSAT_TOKO = GeoPoint(-7.8167, 112.0117)
+    const val RADIUS_LAYANAN_M = 15_000.0
 
     /**
      * Wajib dipanggil SEBELUM MapView dibuat (baik lewat code maupun inflate XML).
@@ -53,6 +63,39 @@ object PetaHelper {
         mapView.overlays.add(marker)
         mapView.invalidate()
         return marker
+    }
+
+    /** true bila [titik] berada di dalam area layanan toko. */
+    fun dalamAreaLayanan(titik: GeoPoint): Boolean =
+        titik.distanceToAsDouble(PUSAT_TOKO) <= RADIUS_LAYANAN_M
+
+    /**
+     * Polygon: area layanan (lingkaran berjari-jari [RADIUS_LAYANAN_M] dari toko).
+     * Ditaruh paling bawah; panggil SETELAH [pasangKetukPeta] supaya overlay ketukan tetap di atasnya
+     * (polygon yang diketuk akan menelan ketukan bila berada di atas).
+     */
+    fun gambarAreaLayanan(mapView: MapView): Polygon {
+        val area = Polygon(mapView)
+        area.points = Polygon.pointsAsCircle(PUSAT_TOKO, RADIUS_LAYANAN_M)
+        area.fillPaint.color = Color.argb(40, 0, 191, 165)
+        area.outlinePaint.color = Color.rgb(0, 142, 118)
+        area.outlinePaint.strokeWidth = 4f
+        area.title = "Area layanan GasPoint"
+        mapView.overlays.add(0, area)
+        mapView.invalidate()
+        return area
+    }
+
+    /** Polyline: garis rute di bawah marker. */
+    fun gambarRute(mapView: MapView, titik: List<GeoPoint>, judul: String): Polyline {
+        val garis = Polyline(mapView)
+        garis.setPoints(titik)
+        garis.outlinePaint.color = Color.rgb(25, 118, 210)
+        garis.outlinePaint.strokeWidth = 12f
+        garis.title = judul
+        mapView.overlays.add(0, garis)
+        mapView.invalidate()
+        return garis
     }
 
     /** Memanggil onKetuk setiap pengguna mengetuk peta. Overlay ditaruh paling bawah agar marker tetap di atas. */
